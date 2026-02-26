@@ -9,6 +9,8 @@ from minisgl.utils import div_even
 
 from .base import StateLessOP
 from .rotary import get_rope
+import sys
+from pathlib import Path
 
 if TYPE_CHECKING:
     from minisgl.layers import RMSNorm
@@ -26,6 +28,9 @@ class AttentionLayer(StateLessOP):
         q_norm: RMSNorm | None = None,
         k_norm: RMSNorm | None = None,
     ):
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
+        print(f"zml: num_qo_heads={num_qo_heads}, num_kv_heads={num_kv_heads},head_dim={head_dim}, rotary_config={rotary_config}, {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
+
         assert num_qo_heads % num_kv_heads == 0
         self.layer_id = layer_id
         self.head_dim = head_dim
@@ -45,13 +50,17 @@ class AttentionLayer(StateLessOP):
         self.k_norm = k_norm
 
     def forward(self, qkv: torch.Tensor) -> torch.Tensor:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         ctx = get_global_ctx()
         q, k, v = qkv.split([self.qo_attn_dim, self.kv_attn_dim, self.kv_attn_dim], dim=-1)
+        print(f"zml: self.qo_attn_dim={self.qo_attn_dim}, self.kv_attn_dim={self.kv_attn_dim}, {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})(AttentionLayer)")
         if self.q_norm is not None:
             self.q_norm.forward_inplace(q.view(-1, self.num_qo_heads, self.head_dim))
         if self.k_norm is not None:
             self.k_norm.forward_inplace(k.view(-1, self.num_kv_heads, self.head_dim))
         q, k = self.rotary.forward(ctx.batch.positions, q, k)
         q = q.view(-1, self.num_qo_heads, self.head_dim)
+        print(f"zml: before attn_backend, q.shape={q.shape}, k.shape={k.shape}, v.shape={v.shape}, {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
+        print(f"zml: ctx.attn_backend={ctx.attn_backend}")
         o = ctx.attn_backend.forward(q, k, v, self.layer_id, ctx.batch)
         return o.view(-1, self.qo_attn_dim)

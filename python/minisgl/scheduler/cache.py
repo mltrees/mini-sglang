@@ -16,6 +16,9 @@ class CacheManager:
         self.device = device
         self.manager = create_cache_manager(device=device, type=type)
         self.num_pages = num_pages
+        # 打印具体类型
+        print(f"zml: [CacheManager] Created manager: {(self.manager)}")
+        print(f"zml: [CacheManager] Is RadixCache? {hasattr(self.manager, 'radix_tree')}")
 
     def _free(self, indices: torch.Tensor) -> None:
         if len(indices) > 0:

@@ -9,11 +9,14 @@ import torch
 
 from .base import BaseCacheHandle, BaseCacheManager, SizeInfo
 
+import sys
+from pathlib import Path
 
 class RadixTreeNode:
     counter: int = 0
 
     def __init__(self, tic: int | None = None) -> None:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         self.children: Dict[int, RadixTreeNode] = {}
         self._parent: RadixTreeNode | None = None
         self.ref_count: int = 0
@@ -27,12 +30,15 @@ class RadixTreeNode:
         self._length: int
 
     def set_key_value(self, key: torch.Tensor, value: torch.Tensor) -> None:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
+        print(f"zml: key.shape={key.shape}, value.shape={value.shape}, {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         assert len(key) == len(value)
         self._key = key
         self._value = value
         self._length = len(key)
 
     def set_parent(self, parent: RadixTreeNode) -> None:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         self._parent = parent
         parent.children[int(self._key[0].item())] = self
 
@@ -47,21 +53,26 @@ class RadixTreeNode:
 
     @property
     def value(self) -> torch.Tensor:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         return self._value
 
     def is_root(self) -> bool:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         return self._parent is None
 
     def is_leaf(self) -> bool:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         return len(self.children) == 0
 
     def get_match_len(self, input_ids: torch.Tensor) -> int:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         from minisgl.kernel import fast_compare_key
 
         # compare key and input_ids, find the first diff
         return fast_compare_key(self._key, input_ids)
 
     def _split_at(self, pos: int) -> RadixTreeNode:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         assert 0 < pos < self.length
         parent = self.parent
 
@@ -76,6 +87,7 @@ class RadixTreeNode:
         return new_node
 
     def __lt__(self, other: RadixTreeNode) -> bool:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         return self.timestamp < other.timestamp
 
 
@@ -86,6 +98,7 @@ class RadixCacheHandle(BaseCacheHandle):
 
 class RadixCacheManager(BaseCacheManager):
     def __init__(self, device: torch.device):
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         self.device = device
         self.empty_tensor = torch.empty(0, dtype=torch.int32, device=device)
         super().__init__()
@@ -95,6 +108,7 @@ class RadixCacheManager(BaseCacheManager):
         self.protected_size = 0
 
     def lock_handle(self, handle: BaseCacheHandle, unlock: bool = False) -> None:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         assert isinstance(handle, RadixCacheHandle)
         node = handle.node
         if unlock:
@@ -114,7 +128,9 @@ class RadixCacheManager(BaseCacheManager):
                 node = node.parent
 
     def match_prefix(self, input_ids: torch.Tensor) -> Tuple[RadixCacheHandle, torch.Tensor]:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         node, prefix_len = self._walk(input_ids)
+        print(f"zml: prefix_len={prefix_len}, {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         if prefix_len == 0:
             assert node.is_root() and node is self.root_node and prefix_len == 0
             return RadixCacheHandle(prefix_len, node), self.empty_tensor
@@ -127,6 +143,7 @@ class RadixCacheManager(BaseCacheManager):
         return RadixCacheHandle(prefix_len, matched_node), torch.cat(value_list)
 
     def insert_prefix(self, input_ids: torch.Tensor, indices: torch.Tensor) -> int:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         node, prefix_len = self._walk(input_ids)
         assert prefix_len <= len(input_ids)
         if prefix_len < len(input_ids):
@@ -137,6 +154,7 @@ class RadixCacheManager(BaseCacheManager):
         return prefix_len
 
     def _walk(self, input_ids: torch.Tensor) -> Tuple[RadixTreeNode, int]:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         prefix_len = 0
         indice_len = len(input_ids)
         node = self.root_node
@@ -164,6 +182,7 @@ class RadixCacheManager(BaseCacheManager):
         return node, prefix_len
 
     def evict(self, size: int) -> torch.Tensor:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         if size == 0:
             return self.empty_tensor
         assert (
@@ -193,6 +212,7 @@ class RadixCacheManager(BaseCacheManager):
         return torch.cat(evicted_indices)
 
     def _collect_leave_nodes_for_evict(self) -> List[RadixTreeNode]:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         nodes: List[RadixTreeNode] = [self.root_node]
         leave_nodes: List[RadixTreeNode] = []
 

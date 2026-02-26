@@ -13,6 +13,9 @@ from minisgl.utils import div_even, init_logger
 from .base import BaseAttnBackend, BaseAttnMetadata
 from .utils import BaseCaptureData
 
+import sys
+from pathlib import Path
+
 if TYPE_CHECKING:
     from flashinfer import (
         BatchDecodeWithPagedKVCacheWrapper,
@@ -76,6 +79,14 @@ class FIMetadata(BaseAttnMetadata):
 
     def get_last_indices(self, bs: int) -> torch.Tensor:
         return self.cu_seqlens_q_gpu[1 : 1 + bs] - 1
+    def debug(self):
+        print(f"zml: num_qo_heads: {self.num_qo_heads}")
+        print(f"zml: num_kv_heads: {self.num_kv_heads} (GQA ratio: {self.num_qo_heads//self.num_kv_heads})")
+        print(f"zml: seq_lens: {self.seq_lens_cpu}")
+        print(f"zml: cu_seqlens_q: {self.cu_seqlens_q_cpu}")
+        print(f"zml: total tokens: {self.cu_seqlens_q_cpu[-1]}")
+        print(f"zml: num_pages: {len(self.indices)}")
+        print(f"zml: initialized: {self.initialized}")
 
 
 class FlashInferBackend(BaseAttnBackend):
@@ -178,11 +189,15 @@ class FlashInferBackend(BaseAttnBackend):
     def forward(
         self, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, layer_id: int, batch: Batch
     ) -> torch.Tensor:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
+
         metadata = batch.attn_metadata
         assert isinstance(metadata, FIMetadata)
         self._initialize_metadata_once(metadata)
         self.kvcache.store_kv(k, v, batch.out_loc, layer_id)
         kv_cache = (self.kvcache.k_cache(layer_id), self.kvcache.v_cache(layer_id))
+        print(f"zml: q.shape={q.shape}, kv_cache[0].shape={kv_cache[0].shape}, kv_cache[1].shape={kv_cache[1].shape}, {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
+        print(f"zml: metadata.wrapper.run={metadata.wrapper.run}, {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         return metadata.wrapper.run(q=q, paged_kv_cache=kv_cache)
 
     def prepare_metadata(self, batch: Batch) -> None:

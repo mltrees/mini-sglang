@@ -11,12 +11,16 @@ from .base import BaseLLMModel
 from .utils import GatedMLP as Qwen3MLP
 from .utils import RopeAttn as Qwen3Attn
 
+import sys
+from pathlib import Path
+
 if TYPE_CHECKING:
     from .config import ModelConfig
 
 
 class Qwen3DecoderLayer(BaseOP):
     def __init__(self, config: ModelConfig, layer_id: int):
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})(Qwen3DecoderLayer)")
         self.self_attn = Qwen3Attn(config, layer_id, has_qk_norm=True)
         self.mlp = Qwen3MLP(config)
         self.input_layernorm = RMSNormFused(
@@ -34,6 +38,7 @@ class Qwen3DecoderLayer(BaseOP):
     def forward(
         self, x: torch.Tensor, residual: torch.Tensor | None = None
     ) -> Tuple[torch.Tensor, torch.Tensor]:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})(Qwen3DecoderLayer)")
         x, residual = self.input_layernorm.forward(x, residual)
         x = self.self_attn.forward(x)
         x, residual = self.post_attention_layernorm.forward(x, residual)
@@ -43,6 +48,7 @@ class Qwen3DecoderLayer(BaseOP):
 
 class Qwen3Model(BaseOP):
     def __init__(self, config: ModelConfig):
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})(Qwen3Model)")
         self.embed_tokens = VocabParallelEmbedding(
             num_embeddings=config.vocab_size,
             embedding_dim=config.hidden_size,
@@ -56,6 +62,7 @@ class Qwen3Model(BaseOP):
         )
 
     def forward(self, input_ids: torch.Tensor) -> torch.Tensor:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})(Qwen3Model)")
         x = self.embed_tokens.forward(input_ids)
         residual: torch.Tensor | None = None
         for layer in self.layers.op_list:
@@ -65,6 +72,7 @@ class Qwen3Model(BaseOP):
 
 class Qwen3ForCausalLM(BaseLLMModel):
     def __init__(self, config: ModelConfig):
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})(Qwen3ForCausalLM)")
         self.model = Qwen3Model(config)
         self.lm_head = ParallelLMHead(
             num_embeddings=config.vocab_size,
@@ -75,6 +83,7 @@ class Qwen3ForCausalLM(BaseLLMModel):
         super().__init__()
 
     def forward(self) -> torch.Tensor:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})(Qwen3ForCausalLM)")
         output = self.model.forward(get_global_ctx().batch.input_ids)
         logits = self.lm_head.forward(output)
         return logits

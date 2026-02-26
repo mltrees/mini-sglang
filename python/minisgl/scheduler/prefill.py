@@ -9,6 +9,10 @@ from minisgl.utils import init_logger
 
 from .utils import PendingReq
 
+import sys
+from pathlib import Path
+
+
 if TYPE_CHECKING:
     from minisgl.kvcache import BaseCacheHandle
     from minisgl.message import UserMsg
@@ -123,6 +127,7 @@ class PrefillManager:
         self.pending_list.append(PendingReq(req.uid, req.input_ids, req.sampling_params))
 
     def schedule_next_batch(self, prefill_budget: int) -> Batch | None:
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         if len(self.pending_list) == 0:
             return None
 

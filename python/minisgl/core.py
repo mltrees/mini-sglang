@@ -6,6 +6,9 @@ from typing import TYPE_CHECKING, List, Literal
 
 import torch
 
+import sys
+from pathlib import Path
+
 if TYPE_CHECKING:
     from minisgl.attention import BaseAttnBackend, BaseAttnMetadata
     from minisgl.kvcache import BaseCacheHandle
@@ -111,6 +114,7 @@ class Context:
 
     @contextmanager
     def forward_batch(self, batch: Batch):
+        print(f"zml: run into {Path(sys._getframe().f_code.co_filename).name}:{sys._getframe().f_lineno}({sys._getframe().f_code.co_name})")
         assert self._batch is None, "Nested forward_batch is not allowed"
         try:
             self._batch = batch
